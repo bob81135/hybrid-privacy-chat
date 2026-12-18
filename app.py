@@ -4,7 +4,7 @@ from typing import Literal
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'lib'))
 import uvicorn
-import asyncio, os, models
+import asyncio, os, models, local_model
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -122,11 +122,15 @@ class Approval(Strict):
     phase:Literal['parse','research']
     sha256:str
 
+@app.post('/hybrid/prepare')
 @app.post('/gpt/prepare')
 async def prepare_gpt(x:Settings,req:Request):
     s=req.state.s
+    local=req.url.path=='/hybrid/prepare'
     data=MockLocalLLM.prepare(x)
-    raw={p:models.build(data,p) for p in ('parse','research')}
+    raw={'parse':local_model.build(x) if local else models.build(data,'parse'),
+         'research':models.build(data,'research')}
+    s['local']=local
     s.update(key=uid(),stage='parse',expires=time.time()+120,x=x,data=models.encode(data),delta={},raw=raw)
     return dict(key=s['key'],configured=bool(os.getenv('OPENAI_API_KEY')),raw=raw,
                 hashes={p:models.digest(v) for p,v in raw.items()})
@@ -138,12 +142,20 @@ async def send_gpt(x:Approval,req:Request):
         raise HTTPException(409)
     raw=s['raw'][x.phase]
     if models.digest(raw)!=x.sha256: raise HTTPException(409)
-    token=req.headers.get('x-local-key') or os.getenv('OPENAI_API_KEY','')
-    if not token or any(not 33<=ord(c)<=126 for c in token): raise HTTPException(401)
-    s['stage']='sending'
     data=json.loads(s['data'])
-    info=await asyncio.to_thread(models.send,raw,token,data,x.phase)
-    log(s,('解析' if x.phase=='parse' else '分析')+(' API 未通過' if 'error' in info else ' API 已回覆'),
+    local=s['local'] and x.phase=='parse'
+    if local:
+        form=s['x']
+        expected=MockLocalLLM.prepare(form.model_copy(update={'share':True}))['query']|{'budget':form.budget}
+        if form.mode=='train': expected['seat']='靠窗' if form.window else '走道'
+        s['stage']='sending'
+        info=await asyncio.to_thread(local_model.send,raw,form,expected)
+    else:
+        token=req.headers.get('x-local-key') or os.getenv('OPENAI_API_KEY','')
+        if not token or any(not 33<=ord(c)<=126 for c in token): raise HTTPException(401)
+        s['stage']='sending'
+        info=await asyncio.to_thread(models.send,raw,token,data,x.phase)
+    log(s,('本機 Ollama' if local else 'GPT 解析' if x.phase=='parse' else 'GPT 分析')+(' API 未通過' if 'error' in info else ' API 已回覆'),
         list(data['query'])+(['offers'] if x.phase=='research' else []))
     if s.get('key')!=x.key: raise HTTPException(409)
     s['key']=None
@@ -181,7 +193,7 @@ async def act(x:Action,req:Request):
     if not x.key or s.get('key')!=x.key or s['expires']<=time.time():
         raise HTTPException(409,'操作已過期或已被更新，請重新預覽。')
     if x.op=='cancel':
-        log(s,'已取消查詢，未傳送' if s['stage']=='preview' else '已取消交易，未建單')
+        log(s,'已取消查詢，未傳送' if s['stage']=='preview' else '已停止模型流程' if s['stage'] in ('parse','research') else '已取消交易，未建單')
         s['key']=None
         return {}
     if x.op=='approve' and s['stage']=='preview':
@@ -207,6 +219,6 @@ async def act(x:Action,req:Request):
     return receipt
 
 if __name__=='__main__':
-    if '--open' in sys.argv: threading.Timer(1,lambda:webbrowser.open(URL+'/#gpt')).start()
+    if '--open' in sys.argv: threading.Timer(1,lambda:webbrowser.open(URL+'/?v=4#hybrid')).start()
     uvicorn.run(app,host='127.0.0.1',port=8765,access_log=False)
 

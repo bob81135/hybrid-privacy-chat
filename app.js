@@ -70,7 +70,7 @@ view.innerHTML=head('比較搜尋結果','步驟 2 / 2　地端已依預算和�
 for(let v of r.rows)if(v.allowed)$(v.id).onclick=()=>confirmOrder(v)
 $('revise').onclick=edit;$('cancel').onclick=()=>action('cancel');wireJson()
 if(live&&run){
- $('json').textContent='查看兩個 GPT 請求與回覆'
+ $('json').textContent='查看兩個模型的請求與回覆'
  $('json').onclick=showTraces
  const summary=view.querySelector('.wide')
  summary.firstChild.textContent='GPT 雲端排序　'
