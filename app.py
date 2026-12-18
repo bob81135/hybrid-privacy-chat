@@ -4,7 +4,7 @@ from typing import Literal
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'lib'))
 import uvicorn
-import asyncio, os, models, local_model
+import asyncio, os, models, local_model, privacy, http.client
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -38,12 +38,62 @@ async def local(req:Request,call_next):
     return res
 
 @app.get('/')
-def home(): return FileResponse(ROOT/'index.html')
+def home(): return FileResponse(ROOT/'chat.html')
+@app.get('/legacy')
+def legacy(): return FileResponse(ROOT/'index.html')
 @app.get('/{file}')
-def asset(file:Literal['app.js','style.css','gpt.js','gpt.css']): return FileResponse(ROOT/file)
+def asset(file:Literal['app.js','style.css','gpt.js','gpt.css','chat.js','chat.css']): return FileResponse(ROOT/file)
 
 class Strict(BaseModel):
     model_config=ConfigDict(extra='forbid',strict=True)
+
+class ChatInput(Strict):
+    message:str=Field(min_length=1,max_length=500)
+    hide:bool=True
+
+class ChatDecision(Strict):
+    key:str
+    op:Literal['mask','send','clear']
+    selection:str=Field(default='',max_length=500)
+    sha256:str=''
+
+def chat_preview(s,text):
+    raw=privacy.cloud(text)
+    s['chat']={'raw':raw,'key':uid(),'expires':time.time()+300}
+    return dict(key=s['chat']['key'],raw=raw,sha256=models.digest(raw),configured=bool(os.getenv('OPENAI_API_KEY')))
+
+@app.post('/chat/scan')
+async def scan_message(x:ChatInput,req:Request):
+    s=req.state.s
+    ticket=uid()
+    s.update(chat=None,scan=ticket)
+    if not x.message.strip(): raise HTTPException(400)
+    try:
+        result=await asyncio.to_thread(privacy.scan,x.message,x.hide)
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,http.client.HTTPException):
+        raise HTTPException(503,'本機辨識未完成，已停止。')
+    if s['scan']!=ticket: raise HTTPException(409)
+    return dict(**result,**chat_preview(s,privacy.draft(result['parts'])))
+
+@app.post('/chat/decision')
+async def chat_decision(x:ChatDecision,req:Request):
+    s=req.state.s
+    if x.op=='clear':
+        s.update(chat=None,scan=None)
+        return {}
+    record=s.get('chat')
+    if not record or record['key']!=x.key or record['expires']<time.time():
+        raise HTTPException(409)
+    raw=record['raw']
+    if models.digest(raw)!=x.sha256: raise HTTPException(409)
+    if x.op=='mask':
+        text=json.loads(raw)['input']
+        if not x.selection.strip() or x.selection not in text: raise HTTPException(400)
+        return chat_preview(s,text.replace(x.selection,'〔手動隱藏〕'))
+    token=req.headers.get('x-local-key') or os.getenv('OPENAI_API_KEY','')
+    if not token or any(not 33<=ord(c)<=126 for c in token):raise HTTPException(401)
+    s['chat']=None
+    return await asyncio.to_thread(models.send,raw,token,{},'chat')
 class Settings(Strict):
     mode:Literal['train','shop']
     budget:int=Field(ge=1,le=999999)
@@ -219,6 +269,6 @@ async def act(x:Action,req:Request):
     return receipt
 
 if __name__=='__main__':
-    if '--open' in sys.argv: threading.Timer(1,lambda:webbrowser.open(URL+'/?v=4#hybrid')).start()
+    if '--open' in sys.argv: threading.Timer(1,lambda:webbrowser.open(URL+'/?v=5')).start()
     uvicorn.run(app,host='127.0.0.1',port=8765,access_log=False)
 

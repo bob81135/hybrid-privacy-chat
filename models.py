@@ -78,7 +78,7 @@ def send(raw,key,data,phase):
             texts=[p['text'] for m in answer['output'] if m['type']=='message'
                    for p in m['content'] if p['type']=='output_text']
             if len(texts)!=1: raise ValueError()
-            info['result']=validate(json.loads(texts[0]),data,phase)
+            info['result']=texts[0] if phase=='chat' else validate(json.loads(texts[0]),data,phase)
     except (OSError,http.client.HTTPException):
         info['error']='連線失敗或逾時，無法確認服務端是否收到。系統未重試。'
     except (ValueError,KeyError,TypeError,AttributeError):
