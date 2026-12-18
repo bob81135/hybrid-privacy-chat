@@ -1,0 +1,29 @@
+# Local secrets, credentials and data
+.env*
+!.env.example
+*.pem
+*.key
+*.sqlite*
+*.db
+*.log
+*.jsonl
+*.har
+*.session
+secrets/
+credentials/
+# Dependencies and generated assets
+lib/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.zip
+*.gguf
+models/
+.ollama/
+work/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
