@@ -4,6 +4,7 @@ from typing import Literal
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'lib'))
 import uvicorn
+import asyncio, os, models
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -39,7 +40,7 @@ async def local(req:Request,call_next):
 @app.get('/')
 def home(): return FileResponse(ROOT/'index.html')
 @app.get('/{file}')
-def asset(file:Literal['app.js','style.css']): return FileResponse(ROOT/file)
+def asset(file:Literal['app.js','style.css','gpt.js','gpt.css']): return FileResponse(ROOT/file)
 
 class Strict(BaseModel):
     model_config=ConfigDict(extra='forbid',strict=True)
@@ -116,6 +117,46 @@ def rank(x,ids,delta):
 def log(s,event,fields=()):
     s['log']=[dict(at=time.strftime('%H:%M:%S'),event=event,fields=list(fields))]+s['log'][:29]
 
+class Approval(Strict):
+    key:str
+    phase:Literal['parse','research']
+    sha256:str
+
+@app.post('/gpt/prepare')
+async def prepare_gpt(x:Settings,req:Request):
+    s=req.state.s
+    data=MockLocalLLM.prepare(x)
+    raw={p:models.build(data,p) for p in ('parse','research')}
+    s.update(key=uid(),stage='parse',expires=time.time()+120,x=x,data=models.encode(data),delta={},raw=raw)
+    return dict(key=s['key'],configured=bool(os.getenv('OPENAI_API_KEY')),raw=raw,
+                hashes={p:models.digest(v) for p,v in raw.items()})
+
+@app.post('/gpt/send')
+async def send_gpt(x:Approval,req:Request):
+    s=req.state.s
+    if not x.key or s.get('key')!=x.key or s['stage']!=x.phase or s['expires']<=time.time():
+        raise HTTPException(409)
+    raw=s['raw'][x.phase]
+    if models.digest(raw)!=x.sha256: raise HTTPException(409)
+    token=req.headers.get('x-local-key') or os.getenv('OPENAI_API_KEY','')
+    if not token or any(not 33<=ord(c)<=126 for c in token): raise HTTPException(401)
+    s['stage']='sending'
+    data=json.loads(s['data'])
+    info=await asyncio.to_thread(models.send,raw,token,data,x.phase)
+    log(s,('解析' if x.phase=='parse' else '分析')+(' API 未通過' if 'error' in info else ' API 已回覆'),
+        list(data['query'])+(['offers'] if x.phase=='research' else []))
+    if s.get('key')!=x.key: raise HTTPException(409)
+    s['key']=None
+    if 'error' in info: return dict(info=info)
+    if x.phase=='parse':
+        # No free-form model output can propagate to the next call.
+        parsed=dict(query={k:info['result'][k] for k in data['query']},offers=data['offers'])
+        if models.build(parsed,'research')!=s['raw']['research']: raise HTTPException(409)
+        s.update(stage='research',key=uid(),expires=time.time()+120)
+        return dict(info=info,key=s['key'])
+    s['ids']=[v['id'] for v in info['result']['candidates']]
+    return dict(info=info,review=review(s))
+
 @app.post('/preview')
 async def preview(x:Settings,req:Request):
     s=req.state.s
@@ -166,6 +207,6 @@ async def act(x:Action,req:Request):
     return receipt
 
 if __name__=='__main__':
-    if '--open' in sys.argv: threading.Timer(1,lambda:webbrowser.open(URL)).start()
+    if '--open' in sys.argv: threading.Timer(1,lambda:webbrowser.open(URL+'/#gpt')).start()
     uvicorn.run(app,host='127.0.0.1',port=8765,access_log=False)
 

@@ -56,6 +56,7 @@ $('sentence').textContent=train()?`幫我訂 1 月 15 日 ${x.hour} 台北到左
 const local=row('原始提示詞','完整保留於本機')+row(train()?'乘客姓名':'收件人','測試旅客甲')+row('預算上限',money)+(train()?row('座位偏好',seat)+row('慣用信用卡','卡 A •••• 1001'):row('配送地址','模擬市測試路 0 號')+row('信用卡規則','卡 A、B 擇優回饋'))+(!x.share?row(train()?'出發時間':'使用用途',train()?x.hour:'寫程式'):'')
 const remote=(train()?row('任務','查詢高鐵班次')+row('起訖站','台北 → 左營')+row('搭乘日期','2027-01-15'):row('任務','搜尋商品')+row('商品類別','筆記型電腦')+row('公開規格','處理器、記憶體、容量'))+row(train()?'出發時間':'使用用途',x.share?(train()?x.hour:'寫程式'):'不傳送')+row('公開目錄',train()?'3 筆班次與票價':'3 筆商品與價格')
 $('pair').innerHTML=panel(false,local,'私人條件只用於地端篩選與排序。')+panel(true,remote,x.share?'可關閉上方分享開關，減少揭露資訊。':'已移除選填條件，仍會在地端套用。')
+decorate()
 try{const settings={...x};queue=queue.catch(()=>{}).then(()=>post('preview',settings));let r=await queue;if(n!==version)return;key=r.key;payload=r.payload
 for(let id of ['approve','json','cancel'])$(id).disabled=false
 }catch(e){error(e)}}
@@ -68,6 +69,14 @@ view.innerHTML=head('比較搜尋結果','步驟 2 / 2　地端已依預算和�
 `<div class="box offer ${v===best?'chosen':v.allowed?'':'dim'}"><div><b>${train()?v.depart+' → '+v.arrive:v.name}　${v.id}</b><span class="tag">${v===best?'地端首選':''}</span><p>${train()?'台北 → 左營　·　'+(v.window?'可選靠窗':'僅剩走道')+'　·　座位 '+v.seat:v.merchant+'　'+v.cores+' 核 / '+v.ramGB+' GB / '+v.ssdGB+' GB　★ '+v.rating+'<br>卡 A 回饋 '+fmt(v.a)+'　卡 B 回饋 '+fmt(v.b)}</p></div><div class="price"><b>${fmt(v.totalTWD)}</b><p>${train()?'單程 1 張':'預估淨成本 '+fmt(v.net)}</p></div>${v.allowed?btn(v.id,'查看訂單',v===best?'primary':''):'<strong>超出預算</strong>'}</div>`).join('')+'</div><div class="actions">'+jsonBtn()+btn('revise','修改條件')+btn('cancel','取消交易')+'</div>'
 for(let v of r.rows)if(v.allowed)$(v.id).onclick=()=>confirmOrder(v)
 $('revise').onclick=edit;$('cancel').onclick=()=>action('cancel');wireJson()
+if(live&&run){
+ $('json').textContent='查看兩個 GPT 請求與回覆'
+ $('json').onclick=showTraces
+ const summary=view.querySelector('.wide')
+ summary.firstChild.textContent='GPT 雲端排序　'
+ for(const c of run.reports.research.result.candidates){
+ const line=document.createElement('p');line.textContent=c.id+'　'+c.reason;summary.append(line)}
+}
 }
 function confirmOrder(v){
 view.innerHTML=head('確認模擬訂單','最後確認　只有模擬商家會收到履約所需的假資料。')+
@@ -104,4 +113,3 @@ else if(r.rows){if(op==='buy')localStorage.removeItem('pending');review(r)}
 else if(r.pending)pending()
 else showReceipt(r)
 }catch(e){if(op==='buy'&&localStorage.getItem('pending'))pending();else edit();error(e)}finally{busy=false;window.scrollTo(0,0)}}
-if(localStorage.getItem('pending')){x={mode:'train',budget:1500,hour:'09:00',window:true,share:true};pending()}else defaults('train')
