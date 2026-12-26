@@ -5,12 +5,14 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'lib'))
 import uvicorn
 import asyncio, os, models, local_model, privacy, http.client
+import collab
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 URL='http://127.0.0.1:8765'
 app=FastAPI(openapi_url=None, docs_url=None,redoc_url=None)
+collab.attach(app)
 dbpath=ROOT/'mock.sqlite3'
 with sqlite3.connect(dbpath) as db:
     db.execute('CREATE TABLE IF NOT EXISTS orders(key TEXT PRIMARY KEY, owner TEXT, receipt TEXT)')
@@ -23,6 +25,8 @@ async def local(req:Request,call_next):
         (req.headers.get('origin')!=URL or req.headers.get('x-demo')!='local')):
         return Response(status_code=403)
     sid=req.cookies.get('demo')
+    if req.url.path=='/sandbox/v1/chat/completions':
+        return await call_next(req)
     now=time.time()
     for k in list(sessions):
         if sessions[k]['until']<now: del sessions[k]
@@ -38,11 +42,13 @@ async def local(req:Request,call_next):
     return res
 
 @app.get('/')
-def home(): return FileResponse(ROOT/'chat.html')
+def home(): return FileResponse(ROOT/'agent.html')
+@app.get('/privacy')
+def old_chat(): return FileResponse(ROOT/'chat.html')
 @app.get('/legacy')
 def legacy(): return FileResponse(ROOT/'index.html')
 @app.get('/{file}')
-def asset(file:Literal['app.js','style.css','gpt.js','gpt.css','chat.js','chat.css']): return FileResponse(ROOT/file)
+def asset(file:Literal['app.js','style.css','gpt.js','gpt.css','chat.js','chat.css','agent.js','agent.css']): return FileResponse(ROOT/file)
 
 class Strict(BaseModel):
     model_config=ConfigDict(extra='forbid',strict=True)
@@ -269,6 +275,6 @@ async def act(x:Action,req:Request):
     return receipt
 
 if __name__=='__main__':
-    if '--open' in sys.argv: threading.Timer(1,lambda:webbrowser.open(URL+'/?v=5')).start()
+    if '--open' in sys.argv: threading.Timer(1,lambda:webbrowser.open(URL+'/?v=6')).start()
     uvicorn.run(app,host='127.0.0.1',port=8765,access_log=False)
 

@@ -1,8 +1,8 @@
 @echo off
 cd /d "%~dp0"
-curl.exe -fsS --max-time 2 http://127.0.0.1:8765/ 2>nul | findstr /C:"chat.js" >nul
+curl.exe -fsS --max-time 2 http://127.0.0.1:8765/ 2>nul | findstr /C:"agent.js" >nul
 if not errorlevel 1 (
-  start "" "http://127.0.0.1:8765/?v=5"
+  start "" "http://127.0.0.1:8765/?v=6"
   exit /b
 )
 echo Hybrid Local - Close this window to stop.

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>雙域 · 私人助理</title><link rel="stylesheet" href="/agent.css"><link rel="icon" href="data:,"></head>
+<body><header><nav><b><svg width="34" height="34" viewBox="0 0 36 36"><path fill="#315ee9" d="M18 1 34 10 18 19 2 10Z M2 15 16 23 16 35 2 27Z"/><path fill="#15af99" d="M20 23 34 15 34 27 20 35Z"/></svg>雙域</b><span class="mode" id="mode">雙端模擬</span><button id="settings">模型設定</button><button id="reset">＋ 新對話</button></nav></header>
+<main><div id="feed" aria-live="polite">
+<section id="welcome"><div class="illustration"><svg viewBox="0 0 80 80"><path d="M39 5 68 16v21Q67 61 39 74 11 61 10 37V16Z" fill="#d7f5ee" stroke="#129885" stroke-width="2"/><path d="M39 15 59 23v15Q58 53 39 64 20 53 19 38V23Z" fill="#0a8b79"/><path d="m29 38 7 7 14-15" stroke="white" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M63 2Q63 15 76 15 63 15 63 28 63 15 50 15 63 15 63 2" fill="#4369ee"/></svg></div>
+<h1>今天想讓我幫你做什麼？</h1>
+<p>雲端規劃任務，地端保管私人背景。遇到新的資料需求，我會先問你。</p>
+<div class="examples">
+<button id="rail"><b>沿用我的偏好　↗</b>這星期六幫我訂一張回去看我媽的高鐵，跟平常一樣就好。</button>
+<button id="access"><b>詢問額外授權　↗</b>請確認我是否需要無障礙動線，幫我安排轉乘。</button>
+<button id="mail"><b>地端還原姓名　↗</b>幫我寫信給陳小明，告知已收到他的來信。</button>
+</div><button class="link" id="profile">查看地端的假資料與預設授權</button>
+</section></div>
+<div id="bottom"><div id="prompt" hidden></div><div id="notice"></div>
+<select id="cases" hidden aria-label="選擇合成訊息"></select>
+<form id="composer"><textarea id="message" rows="2" maxlength="500" aria-label="訊息" placeholder="傳送訊息給雙域…" autocomplete="off" spellcheck="false"></textarea>
+<div class="bar"><small id="privacy">◈　地端隱私保護開啟</small><button id="send" aria-label="送出訊息">↑</button></div></form>
+<footer id="footer">離線示範 · 只用合成資料，不會實際訂票或付款。</footer></div></main>
+<dialog id="drawer"><div class="bar"><h2 id="heading"></h2><button id="close">關閉</button></div>
+<div id="content"></div>
+<div id="config" hidden>
+<p>兩端均使用 POST /v1/chat/completions。切換設定會開始新對話。</p>
+<label id="dualbox"><input type="checkbox" id="dual"> 雙 GPT 實測 · 兩端都呼叫 OpenAI</label>
+<p id="pair" hidden></p>
+<div id="other">
+<label>地端解析<select id="local"><option value="mock">模擬 · 本機規則</option><option value="api">實際 · OpenAI 相容端點</option></select></label><code id="localUrl"></code>
+<label>雲端決策<select id="cloud"><option value="mock">模擬 · 離線劇本</option><option value="api">實際 · 支援工具呼叫的端點</option></select></label><code id="cloudUrl"></code>
+</div>
+<div id="external" hidden><p class="warn" id="warn"></p>
+<label id="keywrap">OpenAI API 金鑰<input id="token" type="password" placeholder="僅在本頁記憶體中使用" autocomplete="off"></label>
+<label><input type="checkbox" id="consent"> <span id="terms"></span></label></div>
+<button id="save" class="primary">套用並開始新對話</button>
+<p><a href="/privacy">舊版遮蔽預覽</a>　<a href="/legacy#hybrid">舊版交易示範</a></p>
+</div></dialog><script src="/agent.js"></script></body></html>
