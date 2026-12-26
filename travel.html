@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>雙域 · 日本旅行協作室</title><link rel="stylesheet" href="/travel.css"><link rel="icon" href="data:,"></head>
+<body>
+<svg width="0" height="0" style="display:none" aria-hidden="true"><defs>
+<symbol id="pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+<symbol id="cloud" viewBox="0 0 24 24"><path d="M6 19a5 5 0 0 1 0-10 7 7 0 0 1 14 2 4 4 0 0 1-1 8Z"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M11 3Q12 12 21 13Q12 14 11 23Q10 14 1 13Q10 12 11 3ZM19 1v6m-3-3h6"/></symbol>
+</defs></svg>
+<header><a href="/"><svg viewBox="0 0 36 36"><path fill="#315ee9" d="M18 1 34 10 18 19 2 10Z M2 15 16 23 16 35 2 27Z"/><path fill="#15af99" d="M20 23 34 15 34 27 20 35Z"/></svg>雙域</a><span>模型協作展示</span><select id="mode" aria-label="模型模式"><option value="chat">雙 GPT · ChatGPT</option><option value="api">雙 GPT · API</option><option value="offline">雙端離線模擬</option></select><button id="reset">↻　重新開始</button></header>
+<nav><button>地端記憶</button><button class="active">旅行對話</button><button>雲端收件匣 <span id="badge">0</span></button></nav>
+<main>
+<aside>
+<h2><i><svg><use href="#pc"/></svg></i>我的 AIPC</h2>
+<p>地端私人記憶 · 全部為假資料</p>
+<div class="profile"><b>陳</b><div>陳小明<br><small>新北市板橋區示範路 8 號</small></div></div>
+<div id="localBox" hidden><h3>地端角色收件匣</h3><div id="localCalls"></div></div><section><h3>本機資料 <svg><use href="#lock"/></svg></h3>
+<div class="row">家庭成員<strong>太太、5 歲女兒</strong></div>
+<div class="row">付款方式<strong>A 卡 · 海外 3%</strong></div>
+<div class="row">上次旅行<strong>大阪</strong></div>
+<label class="row">旅行預算<select id="budget"><option>60,000</option><option>70,000</option><option selected>80,000</option><option>100,000</option></select></label></section>
+<section><h3>授權使用偏好</h3>
+<label><input type="checkbox" id="group" checked>家庭組成<small>兩位成人、一位兒童</small></label>
+<label><input type="checkbox" id="meal" checked>太太吃素<small>需要素食選項</small></label>
+<label><input type="checkbox" id="start" checked>不喜歡早起<small>避免清晨行程</small></label>
+</section><p>關閉後兩端都不會收到該欄位，原句仍含「家人」。設定在下一輪生效。</p>
+</aside>
+<article class="active">
+<div id="feed">
+<div class="hero"><small>JAPAN　 /　 05 DAYS</small><h1>日本家庭旅行</h1>五天四夜 · 親子自由行</div>
+<div class="intro"><h2><i><svg><use href="#spark"/></svg></i>一起規劃日本之旅</h2>
+<p>送出下方訊息，我會先整理家庭需求，再請雲端規劃行程。確切預算留在這台電腦比對。</p></div>
+<div id="history" aria-live="polite"></div>
+</div>
+<div class="bottom"><div id="choices"><button>綜合推薦</button><button>省錢優先</button><button>只看東京</button><button>避開去過的城市</button></div>
+<form><textarea rows="2" aria-label="旅遊需求" maxlength="300" placeholder="試試「改去福岡」或「省錢優先」">下個月想帶家人去日本玩五天，幫我安排一下。</textarea>
+<div class="row"><small id="status">支援日本五日遊 · 示範資料</small><button id="send">送出　↑</button><button type="button" id="pause" hidden>暫停</button></div></form>
+<footer>兩端均由瀏覽器規則模擬，沒有呼叫外部 API。</footer></div>
+</article>
+<aside class="remote">
+<h2><i><svg><use href="#cloud"/></svg></i>雲端收件匣 <em id="count">0</em></h2>
+<p id="explain">依序顯示模擬雲端收到的完整內容。</p>
+<div id="packets"><div class="empty"><svg><use href="#cloud"/></svg><b>等待第一筆訊息</b>送出旅遊需求後，這裡會顯示<br>每筆傳輸和原始 JSON。</div></div>
+<section><h3><svg><use href="#lock"/></svg>未提供給規劃模型的原值</h3><div id="private"></div></section>
+<p>摘要與篩選結果仍可能透露偏好或預算範圍。每輪獨立規劃。</p>
+</aside>
+</main>
+<dialog id="confirmRun"><h2>確認這輪雙 GPT 實測</h2>
+<p id="terms"></p><p>兩端都在雲端。下列假資料可提供給地端角色，規劃模型只取得概括需求、核准摘要與篩選結果。最多 8 次模型呼叫。</p>
+<pre id="preview"></pre>
+<label id="keyLabel">OpenAI API 金鑰<input autocomplete="off" type="password" id="apiKey" placeholder="本次使用，或留空使用環境變數"></label>
+<div class="row"><button id="cancelRun">取消</button><button id="go">同意並開始</button></div></dialog>
+<dialog id="inspect"><div class="row"><h2 id="detailTitle"></h2><button id="dismiss">關閉</button></div><p id="scope"></p><pre id="detail"></pre></dialog>
+<script src="/travel.js"></script><script src="/live.js"></script></body></html>

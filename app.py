@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'lib'))
 import uvicorn
 import asyncio, os, models, local_model, privacy, http.client
-import collab
+import collab, travel_gpt
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 URL='http://127.0.0.1:8765'
 app=FastAPI(openapi_url=None, docs_url=None,redoc_url=None)
 collab.attach(app)
+travel_gpt.attach(app)
 dbpath=ROOT/'mock.sqlite3'
 with sqlite3.connect(dbpath) as db:
     db.execute('CREATE TABLE IF NOT EXISTS orders(key TEXT PRIMARY KEY, owner TEXT, receipt TEXT)')
@@ -43,12 +44,14 @@ async def local(req:Request,call_next):
 
 @app.get('/')
 def home(): return FileResponse(ROOT/'agent.html')
+@app.get('/travel')
+def travel(): return FileResponse(ROOT/'travel.html')
 @app.get('/privacy')
 def old_chat(): return FileResponse(ROOT/'chat.html')
 @app.get('/legacy')
 def legacy(): return FileResponse(ROOT/'index.html')
 @app.get('/{file}')
-def asset(file:Literal['app.js','style.css','gpt.js','gpt.css','chat.js','chat.css','agent.js','agent.css']): return FileResponse(ROOT/file)
+def asset(file:Literal['app.js','style.css','gpt.js','gpt.css','chat.js','chat.css','agent.js','agent.css','travel.css','travel.js','live.js','planner.js','japan.svg']): return FileResponse(ROOT/file)
 
 class Strict(BaseModel):
     model_config=ConfigDict(extra='forbid',strict=True)
